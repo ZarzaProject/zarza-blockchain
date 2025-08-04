@@ -1,0 +1,16 @@
+[package]
+name = "zarza-miner"
+version = "2.0.0"
+edition = "2021"
+
+[dependencies]
+zarza-core = { path = "../zarza-core" }
+zarza-consensus = { path = "../zarza-consensus" }
+zrzhash = { path = "../zrzhash" }
+tokio = { version = "1.0", features = ["full"] }
+serde = { version = "1.0", features = ["derive"] }
+tracing = "0.1"
+anyhow = "1.0"
+rand = "0.8"
+num_cpus = "1.0"
+crossbeam = "0.8"

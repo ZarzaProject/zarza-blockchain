@@ -1,0 +1,46 @@
+[package]
+name = "zarza"
+version = "2.0.0"
+edition = "2021"
+authors = ["ZarzaProject"]
+description = "Advanced cryptocurrency implementation with ZrzHash algorithm"
+license = "MIT"
+repository = "https://github.com/ZarzaProject/zarza-node"
+
+[workspace]
+members = [
+    "zarza-core",
+    "zarza-network",
+    "zarza-consensus",
+    "zarza-miner",
+    "zarza-wallet",
+    "zarza-daemon",
+    "zarza-explorer",
+    "zarza-rpc",
+    "zrzhash"
+]
+
+[dependencies]
+zarza-core = { path = "zarza-core" }
+zarza-network = { path = "zarza-network" }
+zarza-consensus = { path = "zarza-consensus" }
+zarza-miner = { path = "zarza-miner" }
+zarza-wallet = { path = "zarza-wallet" }
+zarza-daemon = { path = "zarza-daemon" }
+zarza-explorer = { path = "zarza-explorer" }
+zarza-rpc = { path = "zarza-rpc" }
+zrzhash = { path = "zrzhash" }
+
+tokio = { version = "1", features = ["full"] }
+clap = { version = "4.0", features = ["derive"] }
+tracing = "0.1"
+tracing-subscriber = "0.3"
+anyhow = "1.0"
+serde = { version = "1.0", features = ["derive"] }
+serde_json = "1.0"
+
+[profile.release]
+opt-level = 3
+lto = true
+codegen-units = 1
+panic = "abort"

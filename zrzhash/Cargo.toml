@@ -1,0 +1,12 @@
+[package]
+name = "zrzhash"
+version = "2.0.0"
+edition = "2021"
+description = "ZrzHash - Advanced hashing algorithm for Zarza cryptocurrency"
+
+[dependencies]
+sha2 = "0.10"
+sha3 = "0.10"
+blake3 = "1.5"
+hex = "0.4"
+serde = { version = "1.0", features = ["derive"] }

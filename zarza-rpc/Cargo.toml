@@ -1,0 +1,17 @@
+[package]
+name = "zarza-rpc"
+version = "2.0.0"
+edition = "2021"
+
+[dependencies]
+zarza-core = { path = "../zarza-core" }
+zarza-consensus = { path = "../zarza-consensus" }
+zarza-miner = { path = "../zarza-miner" }
+tokio = { version = "1.0", features = ["full"] }
+serde = { version = "1.0", features = ["derive"] }
+serde_json = "1.0"
+warp = "0.3"
+tracing = "0.1"
+anyhow = "1.0"
+uuid = { version = "1.0", features = ["v4"] }
+base64 = "0.21"

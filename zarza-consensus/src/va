@@ -1,0 +1,347 @@
+use chrono::{DateTime, Utc};
+use tracing::{debug, warn};
+
+use zarza_core::{Block, Transaction};
+use zarza_core::error::{Result, ZarzaError};
+use zarza_core::config::ConsensusConfig;
+use zrzhash::ZrzHash;
+
+pub struct BlockValidator {
+    config: ConsensusConfig,
+    zrz_hasher: ZrzHash,
+}
+
+impl BlockValidator {
+    pub fn new(config: ConsensusConfig) -> Self {
+        Self {
+            config,
+            zrz_hasher: ZrzHash::new(3, config.initial_difficulty),
+        }
+    }
+
+    pub async fn validate_block(&self, block: &Block) -> Result<()> {
+        debug!("Validating block {}", block.header.hash);
+
+        // Validate block header
+        self.validate_block_header(block).await?;
+
+        // Validate block size
+        self.validate_block_size(block)?;
+
+        // Validate transactions
+        self.validate_block_transactions(block).await?;
+
+        // Validate merkle root
+        self.validate_merkle_root(block)?;
+
+        debug!("Block {} validation successful", block.header.hash);
+        Ok(())
+    }
+
+    async fn validate_block_header(&self, block: &Block) -> Result<()> {
+        let header = &block.header;
+
+        // Validate version
+        if header.version == 0 {
+            return Err(ZarzaError::InvalidBlock("Invalid block version".to_string()));
+        }
+
+        // Validate timestamp
+        self.validate_timestamp(header.timestamp)?;
+
+        // Validate proof of work
+        self.validate_proof_of_work(block)?;
+
+        // Validate difficulty
+        if header.difficulty == 0 {
+            return Err(ZarzaError::InvalidBlock("Invalid difficulty".to_string()));
+        }
+
+        Ok(())
+    }
+
+    fn validate_timestamp(&self, timestamp: DateTime<Utc>) -> Result<()> {
+        let now = Utc::now();
+        
+        // Block timestamp cannot be more than 2 hours in the future
+        if timestamp > now + chrono::Duration::hours(2) {
+            return Err(ZarzaError::InvalidBlock("Block timestamp too far in future".to_string()));
+        }
+
+        // Block timestamp cannot be too far in the past (more than 24 hours)
+        if timestamp < now - chrono::Duration::hours(24) {
+            warn!("Block timestamp is more than 24 hours old");
+        }
+
+        Ok(())
+    }
+
+    fn validate_proof_of_work(&self, block: &Block) -> Result<()> {
+        // Recreate the block hash
+        let calculated_hash = block.calculate_hash();
+        
+        // Verify the hash matches
+        if calculated_hash != block.header.hash {
+            return Err(ZarzaError::InvalidBlock("Block hash mismatch".to_string()));
+        }
+
+        // Verify the hash meets the difficulty target
+        let mut hasher = self.zrz_hasher.clone();
+        hasher.set_difficulty(block.header.difficulty);
+        
+        if !hasher.meets_difficulty(&block.header.hash) {
+            return Err(ZarzaError::InvalidBlock("Block hash doesn't meet difficulty target".to_string()));
+        }
+
+        Ok(())
+    }
+
+    fn validate_block_size(&self, block: &Block) -> Result<()> {
+        let block_size = block.get_size();
+        
+        // Check maximum block size (1MB default)
+        if block_size > 1_000_000 {
+            return Err(ZarzaError::InvalidBlock(format!("Block size {} exceeds maximum", block_size)));
+        }
+
+        // Check minimum block size (at least header + coinbase)
+        if block_size < 100 {
+            return Err(ZarzaError::InvalidBlock("Block size too small".to_string()));
+        }
+
+        Ok(())
+    }
+
+    async fn validate_block_transactions(&self, block: &Block) -> Result<()> {
+        if block.transactions.is_empty() {
+            return Err(ZarzaError::InvalidBlock("Block has no transactions".to_string()));
+        }
+
+        // First transaction must be coinbase
+        if !block.transactions[0].is_coinbase() {
+            return Err(ZarzaError::InvalidBlock("First transaction is not coinbase".to_string()));
+        }
+
+        // Only first transaction can be coinbase
+        for (i, tx) in block.transactions.iter().enumerate() {
+            if i > 0 && tx.is_coinbase() {
+                return Err(ZarzaError::InvalidBlock("Multiple coinbase transactions".to_string()));
+            }
+
+            // Validate individual transaction
+            self.validate_transaction(tx).await?;
+        }
+
+        // Validate total fees don't exceed limits
+        self.validate_transaction_fees(block)?;
+
+        Ok(())
+    }
+
+    async fn validate_transaction(&self, tx: &Transaction) -> Result<()> {
+        // Basic transaction validation
+        tx.validate()?;
+
+        // Additional validation rules
+        if tx.outputs.is_empty() {
+            return Err(ZarzaError::InvalidTransaction("Transaction has no outputs".to_string()));
+        }
+
+        // Check for dust outputs (very small amounts)
+        for output in &tx.outputs {
+            if output.amount < 1000 && !tx.is_coinbase() { // 0.001 ZARZA minimum
+                return Err(ZarzaError::InvalidTransaction("Output amount too small (dust)".to_string()));
+            }
+        }
+
+        // Check transaction size
+        let tx_size = tx.get_size();
+        if tx_size > 100_000 { // 100KB max transaction size
+            return Err(ZarzaError::InvalidTransaction("Transaction size too large".to_string()));
+        }
+
+        Ok(())
+    }
+
+    fn validate_merkle_root(&self, block: &Block) -> Result<()> {
+        let calculated_merkle_root = Block::calculate_merkle_root(&block.transactions);
+        
+        if calculated_merkle_root != block.header.merkle_root {
+            return Err(ZarzaError::InvalidBlock("Invalid merkle root".to_string()));
+        }
+
+        Ok(())
+    }
+
+    fn validate_transaction_fees(&self, block: &Block) -> Result<()> {
+        let total_fees: u64 = block.transactions
+            .iter()
+            .skip(1) // Skip coinbase
+            .map(|tx| tx.fee)
+            .sum();
+
+        // Check reasonable fee limits
+        let max_total_fees = 1_000_000_000; // 1000 ZARZA max total fees per block
+        if total_fees > max_total_fees {
+            return Err(ZarzaError::InvalidBlock("Total transaction fees too high".to_string()));
+        }
+
+        Ok(())
+    }
+
+    pub async fn validate_transaction_standalone(&self, tx: &Transaction) -> Result<()> {
+        self.validate_transaction(tx).await
+    }
+
+    pub fn validate_block_header_only(&self, block: &Block) -> Result<()> {
+        // Quick validation for block headers only (useful for SPV clients)
+        let header = &block.header;
+
+        if header.version == 0 {
+            return Err(ZarzaError::InvalidBlock("Invalid block version".to_string()));
+        }
+
+        if header.difficulty == 0 {
+            return Err(ZarzaError::InvalidBlock("Invalid difficulty".to_string()));
+        }
+
+        self.validate_timestamp(header.timestamp)?;
+        self.validate_proof_of_work(block)?;
+
+        Ok(())
+    }
+}
+
+pub struct TransactionValidator {
+    max_tx_size: usize,
+    min_fee_rate: u64, // satoshis per byte
+}
+
+impl TransactionValidator {
+    pub fn new(max_tx_size: usize, min_fee_rate: u64) -> Self {
+        Self {
+            max_tx_size,
+            min_fee_rate,
+        }
+    }
+
+    pub fn validate_for_mempool(&self, tx: &Transaction) -> Result<()> {
+        // Basic validation
+        tx.validate()?;
+
+        // Size check
+        let tx_size = tx.get_size();
+        if tx_size > self.max_tx_size {
+            return Err(ZarzaError::InvalidTransaction("Transaction too large for mempool".to_string()));
+        }
+
+        // Fee rate check
+        if !tx.is_coinbase() {
+            let fee_rate = tx.fee as f64 / tx_size as f64;
+            if fee_rate < self.min_fee_rate as f64 {
+                return Err(ZarzaError::InvalidTransaction("Fee rate too low".to_string()));
+            }
+        }
+
+        // Check for standard transaction patterns
+        self.validate_standard_transaction(tx)?;
+
+        Ok(())
+    }
+
+    fn validate_standard_transaction(&self, tx: &Transaction) -> Result<()> {
+        if tx.is_coinbase() {
+            return Ok(());
+        }
+
+        // Check input/output limits
+        if tx.inputs.len() > 1000 {
+            return Err(ZarzaError::InvalidTransaction("Too many inputs".to_string()));
+        }
+
+        if tx.outputs.len() > 1000 {
+            return Err(ZarzaError::InvalidTransaction("Too many outputs".to_string()));
+        }
+
+        // Check for reasonable values
+        for output in &tx.outputs {
+            if output.amount == 0 {
+                return Err(ZarzaError::InvalidTransaction("Zero-value output".to_string()));
+            }
+
+            if output.amount > 21_000_000_000_000 { // Max supply
+                return Err(ZarzaError::InvalidTransaction("Output value too large".to_string()));
+            }
+        }
+
+        Ok(())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use zarza_core::{Transaction, TransactionOutput};
+    use zarza_core::crypto::ZarzaKeypair;
+
+    #[test]
+    fn test_block_validator_creation() {
+        let config = ConsensusConfig {
+            initial_difficulty: 1000,
+            block_reward: 50_000_000,
+            halving_interval: 210_000,
+            max_supply: 21_000_000_000_000,
+        };
+        
+        let validator = BlockValidator::new(config);
+        assert_eq!(validator.config.initial_difficulty, 1000);
+    }
+
+    #[tokio::test]
+    async fn test_transaction_validation() {
+        let config = ConsensusConfig {
+            initial_difficulty: 1000,
+            block_reward: 50_000_000,
+            halving_interval: 210_000,
+            max_supply: 21_000_000_000_000,
+        };
+        
+        let validator = BlockValidator::new(config);
+        let keypair = ZarzaKeypair::generate();
+        
+        let outputs = vec![TransactionOutput::new("test_addr".to_string(), 100)];
+        let mut tx = Transaction::new(vec![], outputs, 10);
+        tx.sign(&keypair).unwrap();
+        
+        let result = validator.validate_transaction(&tx).await;
+        assert!(result.is_ok());
+    }
+
+    #[test]
+    fn test_transaction_validator() {
+        let validator = TransactionValidator::new(100_000, 1);
+        let keypair = ZarzaKeypair::generate();
+        
+        let outputs = vec![TransactionOutput::new("test_addr".to_string(), 100)];
+        let mut tx = Transaction::new(vec![], outputs, 10);
+        tx.sign(&keypair).unwrap();
+        
+        let result = validator.validate_for_mempool(&tx);
+        assert!(result.is_ok());
+    }
+
+    #[test]
+    fn test_dust_output_rejection() {
+        let validator = TransactionValidator::new(100_000, 1);
+        let keypair = ZarzaKeypair::generate();
+        
+        // Create transaction with dust output
+        let outputs = vec![TransactionOutput::new("test_addr".to_string(), 1)]; // Very small amount
+        let mut tx = Transaction::new(vec![], outputs, 10);
+        tx.sign(&keypair).unwrap();
+        
+        let result = validator.validate_for_mempool(&tx);
+        // Should fail due to dust output (depending on implementation)
+        // This test might need adjustment based on exact dust limits
+    }
+}

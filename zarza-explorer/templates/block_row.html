@@ -1,0 +1,31 @@
+<div class="block-list-item">
+    <div class="block-card-header">
+        <span class="block-number"><a href="/block/{{ block.header.hash }}">#{{ block.header.index }}</a></span>
+        <code class="block-hash-preview">{{ block.header.hash | truncate(length=10) }}...</code>
+    </div>
+    <div class="block-card-details">
+        <div class="block-card-detail-row">
+            <span class="block-card-detail-label">TXs:</span>
+            <span class="block-card-detail-value tx-count-value">{{ block.transactions | length }}</span>
+        </div>
+        <div class="block-card-detail-row">
+            <span class="block-card-detail-label">Tamaño:</span>
+            <span class="block-card-detail-value">{{ block.weight_kb }} KB</span> {# Usar weight_kb #}
+        </div>
+        <div class="block-card-detail-row">
+            <span class="block-card-detail-label">Minero:</span>
+            <span class="block-card-detail-value">
+                {% if block.miner_address %} {# Usar miner_address #}
+                    <a href="/address/{{ block.miner_address }}">{{ block.miner_address | truncate(length=10) }}...</a>
+                {% else %}
+                    N/A
+                {% endif %}
+            </span>
+        </div>
+        <div class="block-card-detail-row">
+            <span class="block-card-detail-label">Edad:</span>
+            {# Para un tiempo "hace X segundos/minutos", se necesita un filtro en Rust o JS #}
+            <span class="block-card-detail-value time-ago-value">🕒 {{ block.header.timestamp }}</span> 
+        </div>
+    </div>
+</div>

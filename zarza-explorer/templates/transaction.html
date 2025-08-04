@@ -1,0 +1,143 @@
+{% extends "base.html" %}
+
+{% block title %}Transaction {{ transaction.id[:16] }}... - Zarza Explorer{% endblock %}
+
+{% block content %}
+<div class="row">
+    <div class="col-12">
+        <nav aria-label="breadcrumb">
+            <ol class="breadcrumb">
+                <li class="breadcrumb-item"><a href="/">Home</a></li>
+                <li class="breadcrumb-item active">Transaction</li>
+            </ol>
+        </nav>
+    </div>
+</div>
+
+<div class="row">
+    <div class="col-12">
+        <div class="card">
+            <div class="card-header">
+                <h4 class="mb-0">
+                    <i class="fas fa-exchange-alt me-2"></i>
+                    Transaction Details
+                </h4>
+            </div>
+            <div class="card-body">
+                <div class="row">
+                    <div class="col-md-6">
+                        <table class="table table-borderless">
+                            <tr>
+                                <td class="fw-bold">Transaction ID:</td>
+                                <td class="font-monospace text-break">{{ transaction.id }}</td>
+                            </tr>
+                            <tr>
+                                <td class="fw-bold">Fee:</td>
+                                <td class="text-success">{{ transaction.formatted_fee }}</td>
+                            </tr>
+                            <tr>
+                                <td class="fw-bold">Size:</td>
+                                <td>{{ transaction.formatted_size }}</td>
+                            </tr>
+                        </table>
+                    </div>
+                    <div class="col-md-6">
+                        <table class="table table-borderless">
+                            <tr>
+                                <td class="fw-bold">Timestamp:</td>
+                                <td>{{ transaction.formatted_timestamp }}</td>
+                            </tr>
+                            <tr>
+                                <td class="fw-bold">Inputs:</td>
+                                <td>{{ transaction.input_count }}</td>
+                            </tr>
+                            <tr>
+                                <td class="fw-bold">Outputs:</td>
+                                <td>{{ transaction.output_count }}</td>
+                            </tr>
+                        </table>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Inputs -->
+<div class="row mt-4">
+    <div class="col-md-6">
+        <div class="card">
+            <div class="card-header">
+                <h5 class="mb-0">
+                    <i class="fas fa-arrow-right me-2"></i>
+                    Inputs ({{ transaction.input_count }})
+                </h5>
+            </div>
+            <div class="card-body p-0">
+                {% if transaction.inputs %}
+                <div class="list-group list-group-flush">
+                    {% for input in transaction.inputs %}
+                    <div class="list-group-item">
+                        <div class="d-flex justify-content-between align-items-start">
+                            <div class="flex-grow-1">
+                                <h6 class="mb-1">Previous Transaction</h6>
+                                <p class="mb-1 font-monospace small">
+                                    <a href="/tx/{{ input.previous_tx_id }}" class="text-decoration-none">
+                                        {{ input.short_tx_id }}
+                                    </a>
+                                </p>
+                                <small class="text-muted">Output Index: {{ input.output_index }}</small>
+                            </div>
+                        </div>
+                    </div>
+                    {% endfor %}
+                </div>
+                {% else %}
+                <div class="text-center py-4">
+                    <i class="fas fa-coins fa-3x text-muted mb-3"></i>
+                    <p class="text-muted">Coinbase Transaction (Mining Reward)</p>
+                </div>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+
+    <!-- Outputs -->
+    <div class="col-md-6">
+        <div class="card">
+            <div class="card-header">
+                <h5 class="mb-0">
+                    <i class="fas fa-arrow-left me-2"></i>
+                    Outputs ({{ transaction.output_count }})
+                </h5>
+            </div>
+            <div class="card-body p-0">
+                {% if transaction.outputs %}
+                <div class="list-group list-group-flush">
+                    {% for output in transaction.outputs %}
+                    <div class="list-group-item">
+                        <div class="d-flex justify-content-between align-items-start">
+                            <div class="flex-grow-1">
+                                <h6 class="mb-1 text-success">{{ output.formatted_amount }}</h6>
+                                <p class="mb-1 font-monospace small">
+                                    <a href="/address/{{ output.recipient_address }}" class="text-decoration-none">
+                                        {{ output.short_address }}
+                                    </a>
+                                </p>
+                                <small class="text-muted">Output #{{ output.index }}</small>
+                            </div>
+                        </div>
+                    </div>
+                    {% endfor %}
+                </div>
+                {% else %}
+                <div class="text-center py-4">
+                    <i class="fas fa-inbox fa-3x text-muted mb-3"></i>
+                    <p class="text-muted">No outputs</p>
+                </div>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

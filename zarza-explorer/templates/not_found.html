@@ -1,0 +1,57 @@
+{% extends "base.html" %}
+
+{% block title %}{{ item_type }} Not Found - Zarza Explorer{% endblock %}
+
+{% block content %}
+<div class="row">
+    <div class="col-12">
+        <nav aria-label="breadcrumb">
+            <ol class="breadcrumb">
+                <li class="breadcrumb-item"><a href="/">Home</a></li>
+                <li class="breadcrumb-item active">Not Found</li>
+            </ol>
+        </nav>
+    </div>
+</div>
+
+<div class="row">
+    <div class="col-12">
+        <div class="text-center py-5">
+            <i class="fas fa-exclamation-triangle fa-4x text-warning mb-4"></i>
+            <h2 class="text-muted">{{ item_type }} Not Found</h2>
+            <p class="lead text-muted">
+                The {{ item_type.lower() }} with identifier "<strong>{{ identifier }}</strong>" could not be found.
+            </p>
+            
+            <div class="mt-4">
+                <h5>Possible reasons:</h5>
+                <ul class="list-unstyled text-muted">
+                    {% if item_type == "Block" %}
+                    <li>• The block height doesn't exist yet</li>
+                    <li>• The block hash is incorrect</li>
+                    <li>• The blockchain is still syncing</li>
+                    {% elif item_type == "Transaction" %}
+                    <li>• The transaction ID is incorrect</li>
+                    <li>• The transaction hasn't been confirmed yet</li>
+                    <li>• The transaction is not in the mempool</li>
+                    {% elif item_type == "Address" %}
+                    <li>• The address format is invalid</li>
+                    <li>• The address has no transaction history</li>
+                    {% endif %}
+                </ul>
+            </div>
+
+            <div class="mt-4">
+                <a href="/" class="btn btn-primary me-2">
+                    <i class="fas fa-home me-1"></i>
+                    Go Home
+                </a>
+                <a href="/search" class="btn btn-outline-secondary">
+                    <i class="fas fa-search me-1"></i>
+                    Search Again
+                </a>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

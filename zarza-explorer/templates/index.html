@@ -1,0 +1,131 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <title>Zarza Explorer</title>
+    <link rel="stylesheet" href="/static/style.css"> 
+</head>
+<body>
+    <div class="container">
+        <h1>Zarza Explorer <span class="rocket">🚀</span></h1>
+        
+        <div class="search-section">
+            <input type="text" class="search-input" placeholder="Buscar por Hash de Bloque, Hash de Transacción o Dirección...">
+        </div>
+
+        {% if info %}
+        <div class="card">
+            <h2>Estado de la Red</h2>
+            <div class="stats-grid">
+                <div class="stat-item">
+                    <span class="stat-label">Altura Actual:</span>
+                    <strong class="stat-value">{{ info.height }}</strong>
+                </div>
+                <div class="stat-item">
+                    <span class="stat-label">Hash Último Bloque:</span>
+                    <code class="stat-value">{{ info.last_block_hash | truncate(length=30) }}...</code>
+                </div>
+                <div class="stat-item">
+                    <span class="stat-label">Dificultad:</span>
+                    <strong class="stat-value">{{ info.difficulty | round(precision=2) }}</strong>
+                </div>
+                <div class="stat-item">
+                    <span class="stat-label">Transacciones en Mempool:</span>
+                    <strong class="stat-value">{{ info.mempool_size }}</strong>
+                </div>
+            </div>
+        </div>
+        {% else %}
+        <div class="card">
+            <p>No se pudo conectar con el nodo de Zarza. Asegúrate de que `zarza-daemon` esté en ejecución y sea accesible en http://127.0.0.1:18445.</p>
+        </div>
+        {% endif %}
+
+        <h2 class="recent-blocks-title">Últimos Bloques Minados</h2>
+        <div id="block-list">
+            {# Los bloques se insertarán aquí por WebSocket o al cargar la página #}
+            {# La plantilla block_row.html solo se usa para la carga inicial con Tera #}
+            {% for block in blocks %}
+                {% include "block_row.html" %}
+            {% else %}
+                <p id="no-blocks-msg">Esperando el primer bloque...</p>
+            {% endfor %}
+        </div>
+    </div>
+
+    <script>
+        const blockList = document.getElementById('block-list');
+        const noBlocksMsg = document.getElementById('no-blocks-msg');
+        const socket = new WebSocket("ws://127.0.0.1:8080/ws"); 
+
+        socket.onmessage = function(event) {
+            const blockData = JSON.parse(event.data); 
+
+            // Crear un div que simule el block_row.html con más detalles
+            const newBlockDiv = document.createElement('div');
+            newBlockDiv.className = 'block-list-item new-block-animation'; // Añadir clase de animación
+            newBlockDiv.innerHTML = `
+                <div class="block-card-header">
+                    <span class="block-number"><a href="/block/${blockData.header.hash}">#${blockData.header.index}</a></span>
+                    <code class="block-hash-preview">${blockData.header.hash.substring(0, 10)}...</code>
+                </div>
+                <div class="block-card-details">
+                    <div class="block-card-detail-row">
+                        <span class="block-card-detail-label">TXs:</span>
+                        <span class="block-card-detail-value tx-count-value">${blockData.transactions.length}</span>
+                    </div>
+                    <div class="block-card-detail-row">
+                        <span class="block-card-detail-label">Tamaño:</span>
+                        <span class="block-card-detail-value">${blockData.weight_kb.toFixed(2)} KB</span>
+                    </div>
+                    <div class="block-card-detail-row">
+                        <span class="block-card-detail-label">Minero:</span>
+                        <span class="block-card-detail-value">
+                            ${blockData.miner_address ? `<a href="/address/${blockData.miner_address}">${blockData.miner_address.substring(0, 10)}...</a>` : 'N/A'}
+                        </span>
+                    </div>
+                    <div class="block-card-detail-row">
+                        <span class="block-card-detail-label">Edad:</span>
+                        <span class="block-card-detail-value time-ago-value">🕒 ${new Date(blockData.header.timestamp * 1000).toLocaleString()}</span>
+                    </div>
+                </div>
+            `;
+            
+            if (noBlocksMsg && noBlocksMsg.parentNode) {
+                noBlocksMsg.parentNode.removeChild(noBlocksMsg);
+            }
+            blockList.insertAdjacentElement('afterbegin', newBlockDiv); 
+        };
+
+        socket.onopen = function(event) {
+            console.log("Conectado al servidor de notificaciones de Zarza.");
+        };
+
+        socket.onclose = function(event) {
+            console.log("Desconectado del servidor de notificaciones.");
+        };
+
+        socket.onerror = function(error) {
+            console.error("Error en WebSocket:", error);
+        };
+
+        const searchInput = document.querySelector('.search-input');
+        searchInput.addEventListener('keypress', function(event) {
+            if (event.key === 'Enter') {
+                const query = searchInput.value.trim();
+                if (query) {
+                    if (query.length === 64 && /^[0-9a-fA-F]+$/.test(query)) { 
+                        window.location.href = '/block/' + query;
+                    } else if (!isNaN(query) && parseInt(query) >= 0) { 
+                        alert('La búsqueda por altura de bloque no está implementada aún. Por favor, introduce un hash o TXID.');
+                    } else if (query.length > 30 && /^[0-9a-fA-F]+$/.test(query)) { 
+                         window.location.href = '/tx/' + query;
+                    } else {
+                        alert('Formato de búsqueda no reconocido. Introduce un hash de bloque/transacción completo o una altura.');
+                    }
+                }
+            }
+        });
+    </script>
+</body>
+</html>

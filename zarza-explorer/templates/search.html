@@ -1,0 +1,90 @@
+{% extends "base.html" %}
+
+{% block title %}Search Results - Zarza Explorer{% endblock %}
+
+{% block content %}
+<div class="row">
+    <div class="col-12">
+        <nav aria-label="breadcrumb">
+            <ol class="breadcrumb">
+                <li class="breadcrumb-item"><a href="/">Home</a></li>
+                <li class="breadcrumb-item active">Search</li>
+            </ol>
+        </nav>
+    </div>
+</div>
+
+<div class="row">
+    <div class="col-12">
+        <div class="card">
+            <div class="card-header">
+                <h4 class="mb-0">
+                    <i class="fas fa-search me-2"></i>
+                    Search Results
+                </h4>
+                {% if query %}
+                <p class="mb-0 text-muted">Query: <strong>{{ query }}</strong></p>
+                {% endif %}
+            </div>
+            <div class="card-body">
+                {% if results %}
+                <div class="list-group">
+                    {% for result in results %}
+                    <a href="{{ result.url }}" class="list-group-item list-group-item-action">
+                        <div class="d-flex w-100 justify-content-between">
+                            <h6 class="mb-1">
+                                {% if result.result_type == "Block" %}
+                                <i class="fas fa-cube text-primary me-2"></i>
+                                {% elif result.result_type == "Transaction" %}
+                                <i class="fas fa-exchange-alt text-success me-2"></i>
+                                {% elif result.result_type == "Address" %}
+                                <i class="fas fa-wallet text-info me-2"></i>
+                                {% endif %}
+                                {{ result.result_type }}
+                            </h6>
+                            <small class="text-muted">{{ result.result_type }}</small>
+                        </div>
+                        <p class="mb-1">{{ result.description }}</p>
+                        <small class="text-muted font-monospace">{{ result.identifier }}</small>
+                    </a>
+                    {% endfor %}
+                </div>
+                {% elif no_results %}
+                <div class="text-center py-5">
+                    <i class="fas fa-search fa-4x text-muted mb-3"></i>
+                    <h5 class="text-muted">No Results Found</h5>
+                    <p class="text-muted">
+                        No blocks, transactions, or addresses found for "<strong>{{ query }}</strong>".
+                    </p>
+                    <div class="mt-4">
+                        <h6>Search Tips:</h6>
+                        <ul class="list-unstyled text-muted">
+                            <li>• Enter a block height (e.g., 12345)</li>
+                            <li>• Enter a block hash (64 characters)</li>
+                            <li>• Enter a transaction ID (64 characters)</li>
+                            <li>• Enter a Zarza address (starts with "zarza1")</li>
+                        </ul>
+                    </div>
+                </div>
+                {% else %}
+                <div class="text-center py-5">
+                    <i class="fas fa-search fa-4x text-muted mb-3"></i>
+                    <h5 class="text-muted">Search the Blockchain</h5>
+                    <p class="text-muted">
+                        Enter a block height, hash, transaction ID, or address to search.
+                    </p>
+                    <form action="/search" method="get" class="mt-4">
+                        <div class="input-group" style="max-width: 500px; margin: 0 auto;">
+                            <input type="text" class="form-control" name="q" placeholder="Search blocks, transactions, addresses..." value="{{ query }}">
+                            <button class="btn btn-primary" type="submit">
+                                <i class="fas fa-search"></i>
+                            </button>
+                        </div>
+                    </form>
+                </div>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
